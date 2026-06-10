@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Carousel Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0c10; color: #e8eaf0; min-height: 100vh; padding: 24px; }
+
+  h1 { font-size: 22px; font-weight: 600; color: #00c896; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #6b7280; margin-bottom: 28px; }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; align-items: center; }
+  .controls label { font-size: 12px; color: #9ca3af; }
+  select, input[type="color"] { background: #161a24; border: 1px solid #1e2535; border-radius: 8px; color: #e8eaf0; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  input[type="color"] { width: 44px; height: 34px; padding: 3px 5px; }
+  .btn-primary { background: #00c896; color: #0a0c10; border: none; border-radius: 8px; padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-primary:hover { background: #00e0a8; }
+  .btn-outline { background: transparent; color: #e8eaf0; border: 1px solid #1e2535; border-radius: 8px; padding: 8px 18px; font-size: 13px; cursor: pointer; }
+  .btn-outline:hover { border-color: #00c896; color: #00c896; }
+
+  .deck-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; margin-bottom: 12px; }
+
+  .slides-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-bottom: 32px; }
+
+  .slide-wrapper { display: flex; flex-direction: column; gap: 10px; }
+
+  .slide-meta { display: flex; justify-content: space-between; align-items: center; }
+  .slide-num { font-size: 11px; color: #6b7280; font-weight: 500; }
+
+  .dl-btn { display: flex; align-items: center; gap: 5px; background: #161a24; border: 1px solid #1e2535; border-radius: 6px; padding: 5px 12px; font-size: 11px; color: #9ca3af; cursor: pointer; transition: all 0.15s; }
+  .dl-btn:hover { border-color: #00c896; color: #00c896; }
+  .dl-btn svg { width: 13px; height: 13px; }
+  .dl-btn.loading { opacity: 0.5; pointer-events: none; }
+  .dl-btn.done { border-color: #00c896; color: #00c896; }
+
+  /* THE SLIDE CANVAS — square 1:1 ratio */
+  .slide-canvas {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    cursor: default;
+    flex-shrink: 0;
+  }
+
+  /* ─── THEME: DARK GREEN ─── */
+  .theme-dark .slide-canvas { background: #0D0F14; }
+  .theme-dark .slide-inner { color: #e8eaf0; }
+  .theme-dark .accent { color: #00c896; }
+  .theme-dark .accent-bg { background: #00c896; color: #0D0F14; }
+  .theme-dark .accent-line { background: #00c896; }
+  .theme-dark .muted { color: #6b7280; }
+  .theme-dark .card-bg { background: #161a24; border: 1px solid #1e2535; }
+  .theme-dark .brand { color: #00c896; }
+
+  /* ─── THEME: BLACK GOLD ─── */
+  .theme-gold .slide-canvas { background: #0a0800; }
+  .theme-gold .slide-inner { color: #f5f0e8; }
+  .theme-gold .accent { color: #f0b429; }
+  .theme-gold .accent-bg { background: #f0b429; color: #0a0800; }
+  .theme-gold .accent-line { background: #f0b429; }
+  .theme-gold .muted { color: #6b5f3a; }
+  .theme-gold .card-bg { background: #130f00; border: 1px solid #2a2000; }
+  .theme-gold .brand { color: #f0b429; }
+
+  /* ─── THEME: DARK BLUE ─── */
+  .theme-blue .slide-canvas { background: #060d1a; }
+  .theme-blue .slide-inner { color: #dce8fa; }
+  .theme-blue .accent { color: #4fa8ff; }
+  .theme-blue .accent-bg { background: #4fa8ff; color: #060d1a; }
+  .theme-blue .accent-line { background: #4fa8ff; }
+  .theme-blue .muted { color: #3a5070; }
+  .theme-blue .card-bg { background: #0c1828; border: 1px solid #1a2d45; }
+  .theme-blue .brand { color: #4fa8ff; }
+
+  /* ─── SLIDE INNER LAYOUT ─── */
+  .slide-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 8%;
+    position: relative;
+  }
+
+  /* decorative left bar */
+  .slide-inner::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
+  }
+  .theme-dark .slide-inner::before { background: #00c896; }
+  .theme-gold .slide-inner::before { background: #f0b429; }
+  .theme-blue .slide-inner::before { background: #4fa8ff; }
+
+  .slide-eyebrow { font-size: 1.8%; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; margin-bottom: 3%; }
+  .slide-headline { font-size: 5.5%; font-weight: 700; line-height: 1.2; margin-bottom: 4%; flex: 0 0 auto; }
+  .slide-body { flex: 1; }
+  .slide-footer { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; }
+  .slide-brand { font-size: 2%; font-weight: 700; letter-spacing: 0.06em; }
+  .slide-page { font-size: 2%; }
+
+  /* bullet list layout */
+  .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 3.5%; }
+  .bullet-list li { display: flex; gap: 3%; align-items: flex-start; font-size: 3.2%; line-height: 1.35; }
+  .bullet-dot { width: 6%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.8%; font-weight: 700; flex-shrink: 0; margin-top: 0.2em; }
+
+  /* big stat layout */
+  .stat-row { display: flex; flex-direction: column; gap: 5%; flex: 1; justify-content: center; }
+  .stat-item { display: flex; flex-direction: column; gap: 1%; border-radius: 6%; padding: 5%; }
+  .stat-number { font-size: 9%; font-weight: 700; line-height: 1; }
+  .stat-label { font-size: 2.8%; line-height: 1.3; }
+
+  /* quote layout */
+  .quote-mark { font-size: 18%; font-weight: 900; line-height: 0.8; margin-bottom: 3%; }
+  .quote-text { font-size: 4.5%; line-height: 1.4; font-weight: 500; flex: 1; }
+  .quote-attr { font-size: 2.5%; margin-top: 4%; }
+
+  /* cover layout */
+  .cover-tag { font-size: 2.2%; padding: 1.5% 4%; border-radius: 20px; display: inline-block; margin-bottom: 4%; font-weight: 600; }
+  .cover-title { font-size: 8%; font-weight: 800; line-height: 1.1; margin-bottom: 3%; }
+  .cover-sub { font-size: 3%; line-height: 1.5; }
+  .cover-cta { margin-top: auto; padding: 3% 6%; border-radius: 8%; font-size: 3%; font-weight: 700; display: inline-block; }
+
+  /* tip card layout */
+  .tip-cards { display: flex; flex-direction: column; gap: 4%; flex: 1; justify-content: center; }
+  .tip-card { border-radius: 6%; padding: 4% 5%; }
+  .tip-card-num { font-size: 2.2%; font-weight: 700; margin-bottom: 1.5%; }
+  .tip-card-text { font-size: 3%; line-height: 1.35; }
+
+  /* download all bar */
+  .dl-all-bar { display: flex; justify-content: space-between; align-items: center; background: #161a24; border: 1px solid #1e2535; border-radius: 10px; padding: 14px 20px; margin-top: 8px; }
+  .dl-all-info { font-size: 13px; color: #9ca3af; }
+  .dl-all-info span { color: #e8eaf0; font-weight: 500; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #00c896; color: #0a0c10; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<h1>Trading Carousel Generator</h1>
+<p class="subtitle">Instagram &amp; TikTok slides — 1080×1080 • download each slide as PNG</p>
+
+<div class="controls">
+  <label>Theme:
+    <select id="themeSelect" onchange="setTheme(this.value)">
+      <option value="dark">Dark Green (default)</option>
+      <option value="gold">Black Gold</option>
+      <option value="blue">Dark Blue</option>
+    </select>
+  </label>
+  <label>Deck:
+    <select id="deckSelect" onchange="loadDeck(this.value)">
+      <option value="mistakes">5 Mistakes New Traders Make</option>
+      <option value="patterns">5 Chart Patterns That Print Money</option>
+      <option value="rules">The 5 Rules of Risk Management</option>
+      <option value="markets">5 Markets You Can Trade (Explained)</option>
+      <option value="setup">How to Set Up TradingView Like a Pro</option>
+    </select>
+  </label>
+  <button class="btn-outline" onclick="downloadAll()">⬇ Download All Slides</button>
+</div>
+
+<div id="deckLabel" class="deck-label">Deck: 5 Mistakes New Traders Make</div>
+<div id="slidesGrid" class="slides-grid"></div>
+
+<div class="dl-all-bar">
+  <div class="dl-all-info">All slides are <span>1080 × 1080px</span> — ready to post on Instagram &amp; TikTok</div>
+  <button class="btn-primary" onclick="downloadAll()">⬇ Download All Slides</button>
+</div>
+
+<div class="toast" id="toast">Saved!</div>
+
+<script>
+const DECKS = {
+  mistakes: {
+    label: "5 Mistakes New Traders Make",
+    slides: [
+      {
+        type: 'cover',
+        eyebrow: 'Trading Masterclass',
+        title: '5 Mistakes\nNew Traders\nMake',
+        sub: 'Swipe to learn what\'s costing you money — and how to fix it.',
+        cta: 'Swipe →',
+        page: '01'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Mistake #1',
+        headline: 'No Trading Plan',
+        bullets: [
+          { n: '✗', text: 'Entering trades based on gut feeling or a TikTok tip' },
+          { n: '✗', text: 'No defined entry, exit, or stop loss before clicking buy' },
+          { n: '✓', text: 'Write your rules down. Trade the plan, not the emotion.' },
+        ],
+        page: '02'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Mistake #2',
+        headline: 'Overleveraging',
+        bullets: [
+          { n: '✗', text: 'Risking 20–50% of your account on one trade' },
+          { n: '✗', text: 'Thinking big risk = big reward every time' },
+          { n: '✓', text: 'Never risk more than 1–2% per trade. Survive to trade again.' },
+        ],
+        page: '03'
+      },
+      {
+        type: 'quote',
+        quote: '"After 3 losing trades in a row — stop for the day. Your account is more important than your ego."',
+        attr: '— Trading Masterclass, Chapter 10',
+        eyebrow: 'Mistake #3: Revenge Trading',
+        page: '04'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Mistake #4',
+        headline: 'Ignoring the Trend',
+        bullets: [
+          { n: '✗', text: 'Trying to "buy the dip" in a strong downtrend' },
+          { n: '✗', text: 'Fighting the market direction because you "think" it should reverse' },
+          { n: '✓', text: 'The trend is your edge. Trade with it, not against it.' },
+        ],
+        page: '05'
+      },
+      {
+        type: 'tip',
+        eyebrow: 'Mistake #5',
+        headline: 'No Journal = No Growth',
+        tips: [
+          { n: '01', text: 'Every losing trader repeats the same mistake because they never wrote it down' },
+          { n: '02', text: 'A journal reveals your patterns — good and bad' },
+          { n: '03', text: 'Review your trades every Sunday. 30 minutes. Life-changing.' },
+        ],
+        page: '06'
+      },
+      {
+        type: 'cover',
+        eyebrow: 'Free Download',
+        title: 'Want the\nFull Guide?',
+        sub: '40+ pages covering strategies, risk management, TradingView setup & more.',
+        cta: '🔗 Link in Bio',
+        page: '07'
+      }
+    ]
+  },
+  patterns: {
+    label: "5 Chart Patterns That Print Money",
+    slides: [
+      {
+        type: 'cover',
+        eyebrow: 'Trading Masterclass',
+        title: '5 Chart\nPatterns\nThat Work',
+        sub: 'Learn the setups professionals use every single day.',
+        cta: 'Swipe →',
+        page: '01'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Pattern #1',
+        headline: 'Bull Flag',
+        bullets: [
+          { n: '→', text: 'Strong upward move (the pole), then tight sideways consolidation (the flag)' },
+          { n: '→', text: 'Volume drops during consolidation — healthy sign' },
+          { n: '✓', text: 'Enter on breakout above the flag with increasing volume' },
+        ],
+        page: '02'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Pattern #2',
+        headline: 'Ascending Triangle',
+        bullets: [
+          { n: '→', text: 'Flat resistance at the top, higher lows pushing up from below' },
+          { n: '→', text: 'Buyers are getting more aggressive with each attempt at resistance' },
+          { n: '✓', text: 'Breakout above the flat top = high probability long entry' },
+        ],
+        page: '03'
+      },
+      {
+        type: 'quote',
+        quote: '"Old resistance becomes new support once broken. Flip your bias when price breaks a key level."',
+        attr: '— Trading Masterclass, Chapter 4',
+        eyebrow: 'The Golden Rule of S&R',
+        page: '04'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Pattern #3',
+        headline: 'Double Bottom',
+        bullets: [
+          { n: '→', text: 'Price tests the same support level twice and holds both times' },
+          { n: '→', text: 'Second bottom shows sellers are exhausted' },
+          { n: '✓', text: 'Enter on break above the middle peak (neckline) with volume' },
+        ],
+        page: '05'
+      },
+      {
+        type: 'tip',
+        eyebrow: 'Patterns #4 & #5',
+        headline: 'Breakout + Retest & Cup & Handle',
+        tips: [
+          { n: '04', text: 'Breakout + Retest: wait for price to break resistance, pull back to test it as support, then enter' },
+          { n: '05', text: 'Cup & Handle: U-shaped base with a small dip handle — bullish continuation' },
+          { n: '→', text: 'Both patterns covered in depth in the free ebook' },
+        ],
+        page: '06'
+      },
+      {
+        type: 'cover',
+        eyebrow: 'Free Download',
+        title: 'Learn Every\nSetup In\nDepth',
+        sub: 'Free 40-page Trading Masterclass ebook — strategies, indicators, TradingView setup.',
+        cta: '🔗 Link in Bio',
+        page: '07'
+      }
+    ]
+  },
+  rules: {
+    label: "The 5 Rules of Risk Management",
+    slides: [
+      {
+        type: 'cover',
+        eyebrow: 'Trading Masterclass',
+        title: 'The 5 Rules\nof Risk\nManagement',
+        sub: 'The difference between traders who last and traders who blow up.',
+        cta: 'Swipe →',
+        page: '01'
+      },
+      {
+        type: 'stat',
+        eyebrow: 'Rule #1',
+        headline: 'The 1% Rule',
+        stats: [
+          { n: '1%', label: 'Maximum risk per trade on your total account balance' },
+          { n: '20', label: 'Losing trades in a row you can survive with the 1% rule' },
+        ],
+        page: '02'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Rule #2',
+        headline: 'Always Use a Stop Loss',
+        bullets: [
+          { n: '✗', text: '"I\'ll just watch it" — this is how accounts get wiped overnight' },
+          { n: '✗', text: 'Moving your stop further away when price goes against you' },
+          { n: '✓', text: 'Place your stop BEFORE you enter. Every single time. No exceptions.' },
+        ],
+        page: '03'
+      },
+      {
+        type: 'stat',
+        eyebrow: 'Rule #3',
+        headline: 'Know Your R:R Ratio',
+        stats: [
+          { n: '1:2', label: 'Minimum risk:reward ratio — risk $1 to make $2' },
+          { n: '33%', label: 'Win rate needed to be profitable with a 1:2 R:R ratio' },
+        ],
+        page: '04'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Rule #4',
+        headline: 'Daily Loss Limit',
+        bullets: [
+          { n: '→', text: 'Set a hard daily max loss — 2 to 3% of your account' },
+          { n: '→', text: 'When you hit it, close your platform and walk away' },
+          { n: '✓', text: 'Bad days are recoverable. Blown accounts are not.' },
+        ],
+        page: '05'
+      },
+      {
+        type: 'quote',
+        quote: '"Protect capital first. Profits follow. The only job after 3 losses is protecting what remains."',
+        attr: '— Trading Masterclass, Chapter 8',
+        eyebrow: 'Rule #5: Protect the Account',
+        page: '06'
+      },
+      {
+        type: 'cover',
+        eyebrow: 'Free Download',
+        title: 'Master Risk.\nMaster\nTrading.',
+        sub: 'Free 40-page ebook with full risk management chapter + strategies + platform setup.',
+        cta: '🔗 Link in Bio',
+        page: '07'
+      }
+    ]
+  },
+  markets: {
+    label: "5 Markets You Can Trade (Explained)",
+    slides: [
+      {
+        type: 'cover',
+        eyebrow: 'Trading Masterclass',
+        title: '5 Markets\nYou Can\nTrade',
+        sub: 'Stocks, Forex, Crypto, Futures & Indices — explained simply.',
+        cta: 'Swipe →',
+        page: '01'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Market #1',
+        headline: 'Stocks',
+        bullets: [
+          { n: '📊', text: 'Ownership shares in public companies (AAPL, TSLA, NVDA)' },
+          { n: '⏰', text: 'Hours: 9:30 AM – 4:00 PM EST | PDT rule: need $25K to day trade' },
+          { n: '✓', text: 'Best for: swing trading, longer holds, earnings plays' },
+        ],
+        page: '02'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Market #2',
+        headline: 'Forex',
+        bullets: [
+          { n: '💱', text: '$7 trillion traded daily — the world\'s largest financial market' },
+          { n: '⏰', text: 'Open 24/5 — trade any session from anywhere in the world' },
+          { n: '✓', text: 'Best for: scalping, SMC/ICT strategies, flexible schedule traders' },
+        ],
+        page: '03'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Market #3 & #4',
+        headline: 'Crypto & Futures',
+        bullets: [
+          { n: '₿', text: 'Crypto: 24/7/365, extremely volatile, start with BTC & ETH only' },
+          { n: '⚙', text: 'Futures (ES/NQ): no PDT rule, tax advantages, highest day trader leverage' },
+          { n: '✓', text: 'Futures via Topstep = trade $100K with zero personal capital at risk' },
+        ],
+        page: '04'
+      },
+      {
+        type: 'stat',
+        eyebrow: 'Market #5',
+        headline: 'Indices',
+        stats: [
+          { n: 'S&P', label: 'Trade the top 500 US companies with one position (SPY / ES)' },
+          { n: 'NQ', label: 'NASDAQ 100 — tech-heavy, highest volatility index for day traders' },
+        ],
+        page: '05'
+      },
+      {
+        type: 'tip',
+        eyebrow: 'Which Market Is Right for You?',
+        headline: 'Quick Guide',
+        tips: [
+          { n: '$25K+', text: 'Stocks — day trade with full PDT compliance' },
+          { n: '<$1K', text: 'Forex or Crypto — start small, learn the mechanics' },
+          { n: 'Funded', text: 'Futures via Topstep — biggest opportunity with least personal risk' },
+        ],
+        page: '06'
+      },
+      {
+        type: 'cover',
+        eyebrow: 'Free Download',
+        title: 'Full Market\nBreakdown\nInside',
+        sub: 'Our free 40-page ebook covers every market, every strategy, and full platform setup.',
+        cta: '🔗 Link in Bio',
+        page: '07'
+      }
+    ]
+  },
+  setup: {
+    label: "How to Set Up TradingView Like a Pro",
+    slides: [
+      {
+        type: 'cover',
+        eyebrow: 'Trading Masterclass',
+        title: 'TradingView\nSetup Like\na Pro',
+        sub: 'The exact indicator setup used by serious day traders and swing traders.',
+        cta: 'Swipe →',
+        page: '01'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Step 1',
+        headline: 'Account & Layout',
+        bullets: [
+          { n: '→', text: 'Create free account at TradingView.com — upgrade to Pro+ for day trading' },
+          { n: '→', text: 'Set chart to Candlestick, dark theme, grid lines enabled' },
+          { n: '→', text: 'Use multi-pane layout: Daily chart + intraday (15M or 1H) side by side' },
+        ],
+        page: '02'
+      },
+      {
+        type: 'tip',
+        eyebrow: 'Step 2',
+        headline: 'Must-Have Indicators',
+        tips: [
+          { n: 'EMA', text: '9 EMA (yellow), 20 EMA (blue), 50 SMA (orange), 200 SMA (red)' },
+          { n: 'VWAP', text: 'Add VWAP with Standard Deviations — the most important intraday tool' },
+          { n: 'RSI', text: 'RSI (14) with levels at 30 and 70 — momentum and divergence' },
+        ],
+        page: '03'
+      },
+      {
+        type: 'quote',
+        quote: '"Price above VWAP = bulls in control. Price below = bears in control. Respect the flip every single session."',
+        attr: '— Trading Masterclass, Chapter 5',
+        eyebrow: 'The VWAP Rule',
+        page: '04'
+      },
+      {
+        type: 'bullet',
+        eyebrow: 'Step 3',
+        headline: 'Alerts & Watchlists',
+        bullets: [
+          { n: '→', text: 'Right-click any price level → Add Alert — get notified when price hits your zone' },
+          { n: '→', text: 'Build focused watchlists: Stocks / Forex / Crypto — max 10 tickers each' },
+          { n: '✓', text: 'Let the market come to you. Set alerts, step away, execute when triggered.' },
+        ],
+        page: '05'
+      },
+      {
+        type: 'tip',
+        eyebrow: 'Step 4',
+        headline: 'Pro Scripts to Add Free',
+        tips: [
+          { n: '01', text: 'ICT Killzones — highlights the highest probability trading time windows' },
+          { n: '02', text: 'Fair Value Gap (FVG) — auto-marks price imbalance zones on your chart' },
+          { n: '03', text: 'Session Opens — marks London open, NY open & Asian session visually' },
+        ],
+        page: '06'
+      },
+      {
+        type: 'cover',
+        eyebrow: 'Free Download',
+        title: 'Full Setup\nGuide\nInside',
+        sub: 'Step-by-step TradingView & Topstep setup in our free 40-page trading ebook.',
+        cta: '🔗 Link in Bio',
+        page: '07'
+      }
+    ]
+  }
+};
+
+let currentTheme = 'dark';
+let currentDeck = 'mistakes';
+
+function setTheme(theme) {
+  currentTheme = theme;
+  renderSlides();
+}
+
+function loadDeck(deck) {
+  currentDeck = deck;
+  document.getElementById('deckLabel').textContent = 'Deck: ' + DECKS[deck].label;
+  renderSlides();
+}
+
+function getAccentColor() {
+  if (currentTheme === 'gold') return '#f0b429';
+  if (currentTheme === 'blue') return '#4fa8ff';
+  return '#00c896';
+}
+function getBgColor() {
+  if (currentTheme === 'gold') return '#0a0800';
+  if (currentTheme === 'blue') return '#060d1a';
+  return '#0D0F14';
+}
+function getCardBg() {
+  if (currentTheme === 'gold') return '#130f00';
+  if (currentTheme === 'blue') return '#0c1828';
+  return '#161a24';
+}
+function getCardBorder() {
+  if (currentTheme === 'gold') return '#2a2000';
+  if (currentTheme === 'blue') return '#1a2d45';
+  return '#1e2535';
+}
+
+function renderSlide(slide, index) {
+  const acc = getAccentColor();
+  const bg = getBgColor();
+  const card = getCardBg();
+  const border = getCardBorder();
+  const total = DECKS[currentDeck].slides.length;
+
+  let inner = '';
+
+  if (slide.type === 'cover') {
+    const titleLines = slide.title.split('\n').map(l => `<span style="display:block">${l}</span>`).join('');
+    inner = `
+      <div class="slide-eyebrow accent" style="color:${acc}">${slide.eyebrow}</div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+        <div style="display:inline-block;background:${acc};color:${bg};font-size:2%;font-weight:700;padding:1.2% 3.5%;border-radius:20px;margin-bottom:5%">${slide.eyebrow}</div>
+        <div style="font-size:9%;font-weight:800;line-height:1.1;margin-bottom:4%;color:#fff">${titleLines}</div>
+        <div style="font-size:3%;line-height:1.5;color:#9ca3af;max-width:85%">${slide.sub}</div>
+      </div>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center">
+        <div style="background:${acc};color:${bg};font-size:2.8%;font-weight:700;padding:2.5% 6%;border-radius:8%">${slide.cta}</div>
+        <div style="font-size:2%;color:#6b7280">${slide.page} / 0${total}</div>
+      </div>`;
+  }
+
+  else if (slide.type === 'bullet') {
+    const items = slide.bullets.map(b => `
+      <li>
+        <div style="width:6%;aspect-ratio:1;border-radius:50%;background:${b.n==='✓'?acc:card};border:1px solid ${b.n==='✓'?acc:border};display:flex;align-items:center;justify-content:center;font-size:2.5%;font-weight:700;color:${b.n==='✓'?bg:acc};flex-shrink:0">${b.n}</div>
+        <span style="font-size:3%;line-height:1.4">${b.text}</span>
+      </li>`).join('');
+    inner = `
+      <div style="font-size:1.8%;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:${acc};margin-bottom:3%">${slide.eyebrow}</div>
+      <div style="font-size:5.5%;font-weight:700;line-height:1.2;margin-bottom:6%">${slide.headline}</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:4%;flex:1">${items}</ul>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;padding-top:3%">
+        <div style="font-size:2%;font-weight:700;color:${acc}">Trading Masterclass</div>
+        <div style="font-size:2%;color:#6b7280">${slide.page} / 0${total}</div>
+      </div>`;
+  }
+
+  else if (slide.type === 'quote') {
+    inner = `
+      <div style="font-size:1.8%;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:${acc};margin-bottom:6%">${slide.eyebrow}</div>
+      <div style="font-size:12%;font-weight:900;line-height:.8;color:${acc};margin-bottom:4%">"</div>
+      <div style="font-size:4%;line-height:1.5;font-weight:500;flex:1">${slide.quote.replace(/^"|"$/g,'')}</div>
+      <div style="font-size:2.5%;color:#9ca3af;margin-top:6%">${slide.attr}</div>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;padding-top:5%">
+        <div style="font-size:2%;font-weight:700;color:${acc}">Trading Masterclass</div>
+        <div style="font-size:2%;color:#6b7280">${slide.page} / 0${total}</div>
+      </div>`;
+  }
+
+  else if (slide.type === 'stat') {
+    const stats = slide.stats.map(st => `
+      <div style="background:${card};border:1px solid ${border};border-radius:6%;padding:6%;display:flex;flex-direction:column;gap:2%">
+        <div style="font-size:10%;font-weight:700;line-height:1;color:${acc}">${st.n}</div>
+        <div style="font-size:2.8%;line-height:1.35;color:#9ca3af">${st.label}</div>
+      </div>`).join('');
+    inner = `
+      <div style="font-size:1.8%;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:${acc};margin-bottom:3%">${slide.eyebrow}</div>
+      <div style="font-size:5.5%;font-weight:700;line-height:1.2;margin-bottom:5%">${slide.headline}</div>
+      <div style="display:flex;flex-direction:column;gap:4%;flex:1">${stats}</div>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;padding-top:3%">
+        <div style="font-size:2%;font-weight:700;color:${acc}">Trading Masterclass</div>
+        <div style="font-size:2%;color:#6b7280">${slide.page} / 0${total}</div>
+      </div>`;
+  }
+
+  else if (slide.type === 'tip') {
+    const tips = slide.tips.map(t => `
+      <div style="background:${card};border:1px solid ${border};border-radius:6%;padding:4% 5%">
+        <div style="font-size:2%;font-weight:700;color:${acc};margin-bottom:1.5%">${t.n}</div>
+        <div style="font-size:2.9%;line-height:1.35">${t.text}</div>
+      </div>`).join('');
+    inner = `
+      <div style="font-size:1.8%;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:${acc};margin-bottom:3%">${slide.eyebrow}</div>
+      <div style="font-size:5%;font-weight:700;line-height:1.2;margin-bottom:5%">${slide.headline}</div>
+      <div style="display:flex;flex-direction:column;gap:3.5%;flex:1">${tips}</div>
+      <div style="margin-top:auto;display:flex;justify-content:space-between;padding-top:3%">
+        <div style="font-size:2%;font-weight:700;color:${acc}">Trading Masterclass</div>
+        <div style="font-size:2%;color:#6b7280">${slide.page} / 0${total}</div>
+      </div>`;
+  }
+
+  return `
+    <div style="width:100%;height:100%;background:${bg};padding:8%;position:relative;display:flex;flex-direction:column;box-sizing:border-box">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${acc};border-radius:0 2px 2px 0"></div>
+      ${inner}
+    </div>`;
+}
+
+function renderSlides() {
+  const grid = document.getElementById('slidesGrid');
+  const deck = DECKS[currentDeck];
+  grid.innerHTML = '';
+
+  deck.slides.forEach((slide, i) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'slide-wrapper';
+    wrapper.id = `slide-wrapper-${i}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'slide-meta';
+    meta.innerHTML = `
+      <span class="slide-num">Slide ${i + 1} of ${deck.slides.length}</span>
+      <button class="dl-btn" id="dlbtn-${i}" onclick="downloadSlide(${i})">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3M2 12h12"/></svg>
+        Download PNG
+      </button>`;
+
+    const canvas = document.createElement('div');
+    canvas.className = `slide-canvas theme-${currentTheme}`;
+    canvas.id = `slide-${i}`;
+    canvas.style.fontSize = ''; // will be set by container width
+    canvas.innerHTML = renderSlide(slide, i);
+
+    wrapper.appendChild(meta);
+    wrapper.appendChild(canvas);
+    grid.appendChild(wrapper);
+  });
+}
+
+async function downloadSlide(index) {
+  const btn = document.getElementById(`dlbtn-${index}`);
+  const el = document.getElementById(`slide-${index}`);
+  btn.classList.add('loading');
+  btn.textContent = 'Saving...';
+
+  const rect = el.getBoundingClientRect();
+  const scale = 1080 / rect.width;
+
+  try {
+    const c = await html2canvas(el, {
+      scale: scale,
+      useCORS: true,
+      backgroundColor: null,
+      width: rect.width,
+      height: rect.height,
+      logging: false
+    });
+    const link = document.createElement('a');
+    const deckName = currentDeck.replace(/_/g, '-');
+    link.download = `trading-carousel-${deckName}-slide-${index + 1}.png`;
+    link.href = c.toDataURL('image/png');
+    link.click();
+
+    btn.classList.remove('loading');
+    btn.classList.add('done');
+    btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8l4 4 8-8"/></svg> Saved!`;
+    setTimeout(() => {
+      btn.classList.remove('done');
+      btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3M2 12h12"/></svg> Download PNG`;
+    }, 2500);
+  } catch(e) {
+    btn.classList.remove('loading');
+    btn.textContent = 'Try again';
+  }
+}
+
+async function downloadAll() {
+  const deck = DECKS[currentDeck];
+  for (let i = 0; i < deck.slides.length; i++) {
+    await downloadSlide(i);
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+
+// Init
+renderSlides();
+</script>
+</body>
+</html>
